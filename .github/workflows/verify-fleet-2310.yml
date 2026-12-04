@@ -1,0 +1,24 @@
+name: Verify fleet cancellation
+on:
+  push:
+    branches: [verify/fleet-2310]
+permissions:
+  contents: read
+jobs:
+  cancellation:
+    if: github.repository == 'gouyu-hou/teamai-cli'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx vitest run src/__tests__/workflow-fleet.test.ts -t "gives up the stop of a cancelled step" --retry=0
