@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, ubuntu-latest]
-        fixture: [original, shared]
+        fixture: [normal, delayed]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -23,22 +23,18 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - name: Simulate a busy runner before the first heartbeat
-        env:
-          FIXTURE: ${{ matrix.fixture }}
+        if: matrix.fixture == 'delayed'
         run: |
           python3 - <<'PY'
-          import os
           from pathlib import Path
           m = Path('src/workflow/fleet/member.ts')
           s = m.read_text()
           assert s.count('    fence = fenced.fence;') == 1
           assert s.count('      const why = cutOff ??') == 1
           m.write_text(s.replace('    fence = fenced.fence;', '    fence = fenced.fence;\n    await sleep(1_500);').replace('      const why = cutOff ??', '      console.log({ cutOff, sawCancel: cancelling !== undefined, beatMs, cutOffMs });\n      const why = cutOff ??'))
-          if os.environ['FIXTURE'] == 'shared':
-              p = Path('src/__tests__/workflow-fleet.test.ts')
-              start, case = p.read_text().split("it('gives up the stop of a cancelled step")
-              assert 'offerSlow(24_000)' in case.split("  it('")[0]
-              p.write_text(start + "it('gives up the stop of a cancelled step" + case.replace('offerSlow(24_000)', 'offerSlow(MEMBER_STALE_MS)', 1))
           PY
           git diff
-      - run: npx vitest run src/__tests__/workflow-fleet.test.ts -t "gives up the stop of a cancelled step" --retry=0 --reporter=default
+      - if: matrix.fixture == 'normal'
+        run: npx vitest run src/__tests__/workflow-fleet.test.ts -t "gives up the stop of a cancelled step|answers the cancel that the step did not stop when|finishes a step whose step runtime was lost" --retry=0
+      - if: matrix.fixture == 'delayed'
+        run: npx vitest run src/__tests__/workflow-fleet.test.ts -t "gives up the stop of a cancelled step" --retry=0 --reporter=default
