@@ -1,0 +1,39 @@
+name: Check the fleet fix with each affected change
+on:
+  push:
+    branches: [verify/fleet-integration-dec4]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'gouyu-hou/teamai-cli'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 2306
+            sha: e34463af7d8eaad4e6c6903d5835b262ba8e7010
+            suite: ci-extract-mr
+          - pr: 2308
+            sha: 098ca24050f634aaeb29245c664a65e5e3c1c133
+            suite: instruction-targets
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2e7d6167c480cc69550c09124b11707fdb10fc88
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply the two original commits to the same upstream base
+        run: |
+          git fetch --no-tags https://github.com/Tencent/teamai-cli.git refs/pull/2311/head refs/pull/${{ matrix.pr }}/head
+          git cherry-pick --no-commit c1c382f02f83a1212379db0e0573e3a5ef381080 ${{ matrix.sha }}
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci --ignore-scripts
+      - run: npx vitest run src/__tests__/${{ matrix.suite }}.test.ts --retry=0
+      - run: npx vitest run src/__tests__/workflow-fleet.test.ts -t "gives up the stop of a cancelled step" --retry=0
