@@ -1,0 +1,63 @@
+name: Check PR 2307 with the cancellation fixture
+on:
+  push:
+    branches: [verify/import-fleet-2307]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'gouyu-hou/teamai-cli'
+    strategy:
+      fail-fast: false
+      matrix:
+        patch: [original, fixed]
+        fixture: [normal, delayed]
+    runs-on: macos-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 64b6f3b751d17298250663eac949cb4c297d23df
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply only the change from PR 2311
+        if: matrix.patch == 'fixed'
+        run: |
+          git fetch --no-tags --depth=2 https://github.com/Tencent/teamai-cli.git refs/pull/2311/head
+          git cherry-pick --no-commit c1c382f02f83a1212379db0e0573e3a5ef381080
+          git diff --cached --check
+          git diff --cached --stat
+      - run: npm ci --ignore-scripts
+      - name: Simulate a busy runner before the first heartbeat
+        if: matrix.fixture == 'delayed'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          m = Path('src/workflow/fleet/member.ts')
+          s = m.read_text()
+          assert s.count('    fence = fenced.fence;') == 1
+          assert s.count('      const why = cutOff ??') == 1
+          m.write_text(s.replace('    fence = fenced.fence;', '    fence = fenced.fence;\n    await sleep(1_500);').replace('      const why = cutOff ??', '      console.log({ cutOff, sawCancel: cancelling !== undefined, beatMs, cutOffMs });\n      const why = cutOff ??'))
+          PY
+          git diff
+      - name: Check delayed cancellation (expect the original assertion on the old fixture)
+        if: matrix.fixture == 'delayed'
+        run: |
+          rc=0
+          npx vitest run src/__tests__/workflow-fleet.test.ts -t 'gives up the stop of a cancelled step' --retry=0 --reporter=default > "$RUNNER_TEMP/result" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/result"
+          if [[ '${{ matrix.patch }}' == original ]]; then
+            test "$rc" -ne 0
+            grep -F 'workflow-fleet.test.ts:1192' "$RUNNER_TEMP/result"
+            grep -F 'cancelling' "$RUNNER_TEMP/result"
+          else
+            exit "$rc"
+          fi
+      - if: matrix.fixture == 'normal'
+        run: npx vitest run src/__tests__/workflow-fleet.test.ts -t "gives up the stop of a cancelled step|answers the cancel that the step did not stop when|finishes a step whose step runtime was lost" --retry=0
+      - if: always() && matrix.fixture == 'normal'
+        run: npx vitest run src/__tests__/{import-codebase,import-repo-incremental,codebase-freshness,import-repo-list}.test.ts --retry=0
+      - if: always() && matrix.fixture == 'normal'
+        run: npm run test:e2e -- src/__tests__/e2e/import-repo-dry-run-900.test.ts --retry=0
