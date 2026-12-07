@@ -1,0 +1,28 @@
+name: Recheck macOS shard 2
+on:
+  push:
+    branches: [verify/macos-2306-2308]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 2306
+            ref: e34463af7d8eaad4e6c6903d5835b262ba8e7010
+          - pr: 2308
+            ref: 098ca24050f634aaeb29245c664a65e5e3c1c133
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx vitest run --shard=2/2
