@@ -31,5 +31,6 @@ jobs:
           cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
           test -f "$cli"
           ln -s "$(dirname "$cli")" dist
-          trap 'unlink dist; npm run -s verify -- ledger "$id"' EXIT
-          npm run -s verify -- sh "$id" sh -c 'cd "$1" && node node_modules/vitest/vitest.mjs run --config vitest.e2e.config.ts src/__tests__/e2e/benchmark-team-arms.test.ts -t "gives an arm that names another revision"' sh "$PWD"
+          sed "s|'src/__tests__/helpers/prepare-opencode-e2e.ts', ||" vitest.e2e.config.ts > vitest.fixture.config.ts
+          trap 'unlink vitest.fixture.config.ts; unlink dist; npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" sh -c 'cd "$1" && node node_modules/vitest/vitest.mjs run --config vitest.fixture.config.ts src/__tests__/e2e/benchmark-team-arms.test.ts -t "gives an arm that names another revision"' sh "$PWD"
