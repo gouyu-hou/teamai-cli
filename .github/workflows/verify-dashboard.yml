@@ -1,0 +1,40 @@
+name: Check historical rubric agreement
+on:
+  push:
+    branches: [verify/dashboard-rubric]
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: 8ed952d4d80fd681415d00a31aa09c0c5af3282b
+            expected: 1
+          - ref: 3b6a785a1e4c3a9f4bb7e72c2c8e81a45a6d38c9
+            expected: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cp demo.mjs "$RUNNER_TEMP/demo.mjs"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx vitest run src/__tests__/dashboard-scorers.test.ts src/__tests__/dashboard-scorers-view.test.ts
+      - run: |
+          git config --global user.name 'Fixture'
+          git config --global user.email 'fixture@example.test'
+          id=$(npm run -s verify:world)
+          world=$(npm run -s verify -- dir "$id")
+          cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          trap 'npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" node "$RUNNER_TEMP/demo.mjs" "$cli" ${{ matrix.expected }}
