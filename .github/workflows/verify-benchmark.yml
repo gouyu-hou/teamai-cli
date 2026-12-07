@@ -11,10 +11,36 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: 3f73decf7fedd2913a9b6036ec907f5e5a36220a
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: npx vitest run --config vitest.e2e.config.ts src/__tests__/e2e/benchmark-team-arms.test.ts -t 'gives an arm that names another revision'
+      - run: npx vitest run src/__tests__/benchmark-plan.test.ts src/__tests__/benchmark-table.test.ts
+      - run: npx vitest run --config vitest.e2e.config.ts src/__tests__/e2e/benchmark-team-arms.test.ts
+  world:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 3f73decf7fedd2913a9b6036ec907f5e5a36220a
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: |
+          git config --global user.name 'Fixture'
+          git config --global user.email 'fixture@example.test'
+          id=$(npm run -s verify:world)
+          world=$(npm run -s verify -- dir "$id")
+          node -e 'console.log(require(process.argv[1]).build)' "$world/world.json"
+          npm run -s verify -- teamai "$id" --version
+          cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          test -f "$cli"
+          ln -s "$(dirname "$cli")" dist
+          trap 'unlink dist; npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" sh -c 'cd "$1" && node node_modules/vitest/vitest.mjs run --config vitest.e2e.config.ts src/__tests__/e2e/benchmark-team-arms.test.ts -t "gives an arm that names another revision"' sh "$PWD"
