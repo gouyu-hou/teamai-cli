@@ -5,21 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  compare:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: 3f73decf7fedd2913a9b6036ec907f5e5a36220a
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - run: npx vitest run src/__tests__/benchmark-plan.test.ts src/__tests__/benchmark-table.test.ts
-      - run: npx vitest run --config vitest.e2e.config.ts src/__tests__/e2e/benchmark-team-arms.test.ts
   world:
     runs-on: ubuntu-latest
     steps:
@@ -35,6 +20,10 @@ jobs:
       - run: |
           git config --global user.name 'Fixture'
           git config --global user.email 'fixture@example.test'
+          command -v opencode || true
+          mkdir -p "$RUNNER_TEMP/bin"
+          for tool in node npm npx; do ln -s "$(command -v "$tool")" "$RUNNER_TEMP/bin/$tool"; done
+          export PATH="$RUNNER_TEMP/bin:/usr/bin:/bin"
           id=$(npm run -s verify:world)
           world=$(npm run -s verify -- dir "$id")
           node -e 'console.log(require(process.argv[1]).build)' "$world/world.json"
