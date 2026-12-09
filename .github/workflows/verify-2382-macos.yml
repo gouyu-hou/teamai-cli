@@ -1,0 +1,24 @@
+name: Verify 2382 macOS timing case
+
+on:
+  push:
+    branches: [verify/teamai-2382-macos]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5dd106b07fb2c3e4ff36d8b13918f0ff3bd1c462
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Run the failing timing case on the PR head
+        run: npx vitest run src/__tests__/workflow-fleet.test.ts -t "keeping the place, when origin cannot be read before any cancel write"
