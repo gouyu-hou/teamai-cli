@@ -1,0 +1,42 @@
+name: Verify fleet long stale timer
+on:
+  push:
+    branches: [verify/fleet-long-stale-1209]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: 77dc5b1262d60c90149a93da0a7babf8e310637f
+            expect: fail
+          - ref: 6b54d403393e03f9c69538551863fcf5173f36f0
+            expect: pass
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck && npm run lint
+        if: matrix.expect == 'pass'
+      - run: npm run build
+      - run: |
+          set +e
+          npm run test:e2e -- src/__tests__/e2e/workflow-fleet.test.ts -t 'does not overflow its timer' > "$RUNNER_TEMP/fleet-test.log" 2>&1
+          status=$?
+          set -e
+          tail -100 "$RUNNER_TEMP/fleet-test.log"
+          if [ "${{ matrix.expect }}" = fail ]; then
+            test "$status" -ne 0
+            grep -q TimeoutOverflowWarning "$RUNNER_TEMP/fleet-test.log"
+          else
+            test "$status" -eq 0
+          fi
