@@ -1,0 +1,20 @@
+name: Recheck macOS unit shard for hook reconciliation
+on:
+  push:
+    branches: [verify/hooks-2376-macos]
+permissions:
+  contents: read
+jobs:
+  shard:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 39d664f4a60f0dc619b4cd5efbd63d18e29c660f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx vitest run --shard=2/2
