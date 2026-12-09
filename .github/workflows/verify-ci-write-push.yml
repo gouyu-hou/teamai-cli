@@ -11,9 +11,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ref: cfcf3f53c9feaf27d344ad704ba73ea878219c58
+          - repo: Tencent/teamai-cli
+            ref: cfcf3f53c9feaf27d344ad704ba73ea878219c58
             expected: 0
-          - ref: bea0612e82312cedba15a02f4a493288ac46a929
+          - repo: gouyu-hou/teamai-cli
+            ref: bea0612e82312cedba15a02f4a493288ac46a929
             expected: 1
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +25,7 @@ jobs:
       - run: cp team-ci-write-world.mjs "$RUNNER_TEMP/team-ci-write-world.mjs"
       - uses: actions/checkout@v4
         with:
+          repository: ${{ matrix.repo }}
           ref: ${{ matrix.ref }}
           persist-credentials: false
           fetch-depth: 0
