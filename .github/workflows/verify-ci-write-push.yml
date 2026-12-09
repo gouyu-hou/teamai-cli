@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - repo: Tencent/teamai-cli
-            ref: cfcf3f53c9feaf27d344ad704ba73ea878219c58
+            ref: cfcf3f5332e5207837b1b4c65a57a295facf58ea
             expected: 0
           - repo: gouyu-hou/teamai-cli
             ref: bea0612e82312cedba15a02f4a493288ac46a929
