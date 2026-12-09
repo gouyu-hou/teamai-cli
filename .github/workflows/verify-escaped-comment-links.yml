@@ -1,0 +1,42 @@
+name: Verify escaped Markdown comments
+on:
+  push:
+    branches: [verify/escaped-comment-links-1209]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: f4b0f68927460783d73ad5c1170baf374bf96de6
+            expected: 0
+          - ref: 9dd83dd7f31700b593f504adc6d267d2e4d0ad6a
+            expected: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cp team-demo.mjs "$RUNNER_TEMP/team-demo.mjs"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck && npm run lint && npm run build
+        if: matrix.expected == 1
+      - run: npx vitest run src/__tests__/markdown-links.test.ts src/__tests__/review-branch.test.ts
+      - run: |
+          git config --global user.name Fixture
+          git config --global user.email fixture@example.test
+          id=$(npm run -s verify:world)
+          world=$(npm run -s verify -- dir "$id")
+          cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          trap 'npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" node "$RUNNER_TEMP/team-demo.mjs" "$cli" links ${{ matrix.expected }}
