@@ -1,0 +1,42 @@
+name: Check invalid team configuration
+on:
+  push:
+    branches: [verify/init-invalid-1209]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: f4b0f68927460783d73ad5c1170baf374bf96de6
+            exit: 0
+          - ref: 053bfea95b6e2bf3010f96977ef451b4330f3c71
+            exit: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cp team-demo.mjs "$RUNNER_TEMP/team-demo.mjs"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck && npm run lint && npm run build
+      - run: npm run test:e2e -- src/__tests__/e2e/init-refuses-invalid-team-yaml-1881.test.ts src/__tests__/e2e/init-self-mode-refusal.test.ts
+        if: matrix.exit == 1
+      - run: |
+          git config --global user.name Fixture
+          git config --global user.email fixture@example.test
+          id=$(npm run -s verify:world)
+          world=$(npm run -s verify -- dir "$id")
+          cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          trap 'npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" node "$RUNNER_TEMP/team-demo.mjs" "$cli" invalid ${{ matrix.exit }}
