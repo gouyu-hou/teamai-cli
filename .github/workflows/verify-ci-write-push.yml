@@ -1,0 +1,43 @@
+name: Verify failed ci write push
+on:
+  push:
+    branches: [verify/ci-write-push-2384]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: cfcf3f53c9feaf27d344ad704ba73ea878219c58
+            expected: 0
+          - ref: bea0612e
+            expected: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: cp team-ci-write-world.mjs "$RUNNER_TEMP/team-ci-write-world.mjs"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test -- src/__tests__/ci-extract-mr.test.ts && npm run typecheck && npm run build
+        if: matrix.expected == 1
+      - run: |
+          git config --global user.name Fixture
+          git config --global user.email fixture@example.test
+          id=$(npm run -s verify:world)
+          world=$(npm run -s verify -- dir "$id")
+          cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          trap 'npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" node "$RUNNER_TEMP/team-ci-write-world.mjs" "$cli" ${{ matrix.expected }}
