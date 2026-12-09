@@ -1,0 +1,33 @@
+name: Verify fleet timer in world
+on:
+  push:
+    branches: [verify/fleet-timer-world-v3-1209]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cdab8bc06a4e213f77a368e83c95e09ceb73d9ae
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck && npm run lint && npm run build
+      - run: |
+          git config --global user.name Fixture
+          git config --global user.email fixture@example.test
+          id=$(npm run -s verify:world)
+          world=$(npm run -s verify -- dir "$id")
+          cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          fixture="$world/tmp/fleet-test-home"
+          mkdir -p "$fixture"
+          trap 'rm -rf "$fixture"; npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" env HOME="$fixture" USERPROFILE="$fixture" TEAMAI_FLEET_TEST_CLI="$cli" npm --prefix "$GITHUB_WORKSPACE" run test:e2e -- src/__tests__/e2e/workflow-fleet.test.ts -t 'does not overflow its timer'
+          echo 'Fixture HOME contents after test:'
+          find "$fixture" -maxdepth 2 -mindepth 1 -print
+
