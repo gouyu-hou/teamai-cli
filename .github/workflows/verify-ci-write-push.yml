@@ -13,7 +13,7 @@ jobs:
         include:
           - ref: cfcf3f53c9feaf27d344ad704ba73ea878219c58
             expected: 0
-          - ref: bea0612e
+          - ref: bea0612e82312cedba15a02f4a493288ac46a929
             expected: 1
     steps:
       - uses: actions/checkout@v4
