@@ -1,0 +1,24 @@
+name: Verify 2307 macOS timing case
+
+on:
+  push:
+    branches: [verify/teamai-2307-macos]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b6575d990d9cbc76a72db09a4e3f9f48e1bb5d6e
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Run the failing timing case on the PR head
+        run: npx vitest run src/__tests__/workflow-fleet.test.ts -t "answers the cancel that the step did not stop when its step runtime ends the cancelled exec lost, keeping the place"
