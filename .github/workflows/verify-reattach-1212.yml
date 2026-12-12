@@ -1,0 +1,25 @@
+name: Verify sandbox reattach regression
+on:
+  push:
+    branches: [verify/reattach-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 03f92c47
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts --no-audit
+      - run: |
+          for attempt in 1 2 3; do
+            npx vitest run packages/runtime-sandbox/src/runtime-sandbox.test.ts --maxWorkers 1 --retry 0 -t 'answers a reattach from its journal alone|keeps a dead runtime'
+          done
+      - run: npm run typecheck
+      - run: npm run lint
