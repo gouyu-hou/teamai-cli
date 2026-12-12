@@ -1309,6 +1309,9 @@ describe('a prompt attempt in a container', () => {
     const connection = start();
     await init(connection, { provider: 'docker', image: IMAGE });
     await openPlace(connection, place());
+    await vi.waitFor(() => {
+      expect(engine.calls().some(([engineName, command, action]) => engineName === 'docker' && command === 'network' && action === 'ls')).toBe(true);
+    }, { timeout: 10_000 });
     engine.daemon(false);
     const before = engine.calls().length;
     connection.send({ type: 'reattach', handle: HANDLE });
