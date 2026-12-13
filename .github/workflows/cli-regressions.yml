@@ -6,7 +6,8 @@ permissions:
   contents: read
 jobs:
   world:
-    runs-on: ubuntu-latest
+    name: Installed CLI (${{ matrix.demo }})
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -38,5 +39,9 @@ jobs:
           id=$(npm run -s verify:world)
           world=$(npm run -s verify -- dir "$id")
           cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          test -x "$cli"
+          echo "Head $(git rev-parse HEAD)"
+          node "$cli" --version
+          sha256sum "$(dirname "$cli")/cli.js"
           trap 'npm run -s verify -- ledger "$id"' EXIT
           npm run -s verify -- sh "$id" python3 "$RUNNER_TEMP/proof.py" "${{ matrix.demo }}" "$cli"
