@@ -1,0 +1,42 @@
+name: Verify CLI regressions with installed builds
+on:
+  push:
+    branches: [verify/session-world-1213]
+permissions:
+  contents: read
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: f917ae677eb8bafaaa4f620fd4637908806d43e2
+            demo: title
+          - ref: 42da40d7ac8e725e0fc0ca30bbe5992e7aeec885
+            demo: eof
+          - ref: 8810505b20442d935225d46f9ccf662341dc809b
+            demo: model
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cp proof.py "$RUNNER_TEMP/proof.py"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: |
+          git config --global user.name 'Fixture'
+          git config --global user.email 'fixture@example.test'
+          id=$(npm run -s verify:world)
+          world=$(npm run -s verify -- dir "$id")
+          cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          trap 'npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" python3 "$RUNNER_TEMP/proof.py" "${{ matrix.demo }}" "$cli"
