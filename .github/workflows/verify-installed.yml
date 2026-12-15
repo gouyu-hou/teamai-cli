@@ -1,0 +1,53 @@
+name: Check installed TeamAI CLI
+on:
+  push:
+    branches: [verify/installed-pair-dec15]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: "CLI ${{ matrix.number }} ${{ matrix.mode }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - number: 2433
+            mode: main
+            ref: 3d834473128114ddfc77b2b2d3b3866f1a41417b
+          - number: 2433
+            mode: fix
+            ref: d81f94486a1791be006018ac4a3d2898a85dc78d
+          - number: 2465
+            mode: main
+            ref: 3d834473128114ddfc77b2b2d3b3866f1a41417b
+          - number: 2465
+            mode: fix
+            ref: caa774fb9c111eb7fef2f62f412a658d66921c7b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cp proof-${{ matrix.number }}.mjs "$RUNNER_TEMP/check.mjs"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Exercise packed CLI in a fresh world
+        run: |
+          set -eu
+          git config --global user.name Fixture
+          git config --global user.email fixture@example.test
+          id=$(npm run -s verify:world)
+          world=$(npm run -s verify -- dir "$id")
+          cli=$(readlink -f "$world/install/node_modules/.bin/teamai")
+          echo "World ID $id"
+          node -e "const j=require(process.argv[1]).build; console.log('Build', j.commit,j.version,j.sha256)" "$world/world.json"
+          trap 'npm run -s verify -- ledger "$id"' EXIT
+          npm run -s verify -- sh "$id" node "$RUNNER_TEMP/check.mjs" "$cli" ${{ matrix.mode }}
