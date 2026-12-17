@@ -1,0 +1,54 @@
+name: Verify confined CodeBuddy judge fix
+
+on:
+  push:
+    branches:
+      - verify/teamai-2257
+
+permissions:
+  contents: read
+
+jobs:
+  focused-green:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cb6875e063ec836e0efa35cc98752e41af67932a
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx vitest run packages/tool-launch/src/confined-launch.test.ts
+      - run: npx vitest run src/__tests__/tool-launch-confined.test.ts -t StructuredOutput
+
+  focused-red-on-base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cb6875e063ec836e0efa35cc98752e41af67932a
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Restore the base CodeBuddy launch arguments
+        run: git show 390f762ea11cea9e6c6c876139e26fc798200108:packages/tool-launch/src/confined-launch.ts > packages/tool-launch/src/confined-launch.ts
+      - name: Confirm the new regression fails against the base implementation
+        shell: bash
+        run: |
+          set +e
+          npx vitest run packages/tool-launch/src/confined-launch.test.ts src/__tests__/tool-launch-confined.test.ts -t StructuredOutput > baseline.log 2>&1
+          status=$?
+          set -e
+          cat baseline.log
+          test "$status" -ne 0
+          grep -q "expected .* to deeply equal" baseline.log
+          grep -q "expected { ok: false" baseline.log
